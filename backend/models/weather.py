@@ -35,6 +35,10 @@ class WeatherResponse(BaseModel):
     observed_at: datetime
     conditions: WeatherConditions
     source: DataSource
+    wind_direction_deg: float | None = None
+    visibility_km: float | None = None
+    sunrise: datetime | None = None
+    sunset: datetime | None = None
 
 
 class ForecastPeakConditions(BaseModel):

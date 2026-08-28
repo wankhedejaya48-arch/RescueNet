@@ -23,7 +23,8 @@ import {
   Smartphone,
   HelpCircle,
   RefreshCw,
-  Zap
+  Zap,
+  LogOut
 } from 'lucide-react'
 import {
   getWeather,
@@ -657,9 +658,96 @@ export const MobileAlerts = () => {
   )
 }
 
+// --- ONBOARDING SCREEN ---
+
+export const MobileOnboarding = ({ onComplete }: { onComplete: () => void }) => {
+  const [slide, setSlide] = useState(0)
+
+  const slides = [
+    {
+      title: "HeatWatch Pune",
+      subtitle: "Live Municipal Heat Intelligence",
+      description: "Hyperlocal heat risk tracking and early warning system powered by live weather models and thermal stress analysis.",
+      icon: Sun,
+      color: "text-amber-500",
+      bg: "bg-amber-50",
+    },
+    {
+      title: "Hyperlocal Risk & WBGT",
+      subtitle: "Open-Meteo & WBGT Physics",
+      description: "Access real-time ward conditions, peak heat windows, and estimated WBGT thermal stress parameters.",
+      icon: Activity,
+      color: "text-brand",
+      bg: "bg-brand/10",
+    },
+    {
+      title: "Ground-Truth & Action",
+      subtitle: "Citizen Heat Checks & Alerts",
+      description: "Submit neighborhood observation reports and stay informed with official municipal emergency warnings.",
+      icon: ShieldCheck,
+      color: "text-emerald-500",
+      bg: "bg-emerald-50",
+    },
+  ]
+
+  const current = slides[slide]
+  const Icon = current.icon
+
+  return (
+    <div className="flex flex-col justify-between min-h-[80vh] py-8 px-4 text-center animate-in fade-in duration-500">
+      <div className="flex justify-end">
+        <button
+          onClick={onComplete}
+          className="text-xs font-black text-slate-400 uppercase tracking-widest px-4 py-2 rounded-xl hover:bg-slate-100 transition-colors"
+        >
+          Skip
+        </button>
+      </div>
+
+      <div className="my-auto py-8 flex flex-col items-center">
+        <div className={`w-28 h-28 ${current.bg} rounded-[2.5rem] flex items-center justify-center mb-8 border border-slate-100 shadow-lg`}>
+          <Icon className={`w-14 h-14 ${current.color}`} />
+        </div>
+        <span className="text-[10px] font-black uppercase tracking-[0.25em] text-brand mb-2">{current.subtitle}</span>
+        <h2 className="text-3xl font-black text-slate-900 tracking-tight mb-4">{current.title}</h2>
+        <p className="text-slate-500 text-sm leading-relaxed max-w-xs font-medium">{current.description}</p>
+      </div>
+
+      <div className="space-y-6">
+        <div className="flex justify-center items-center gap-2">
+          {slides.map((_, idx) => (
+            <div
+              key={idx}
+              className={`h-2 rounded-full transition-all duration-300 ${
+                idx === slide ? 'w-8 bg-brand' : 'w-2 bg-slate-200'
+              }`}
+            />
+          ))}
+        </div>
+
+        {slide < slides.length - 1 ? (
+          <button
+            onClick={() => setSlide((s) => s + 1)}
+            className="w-full bg-brand text-white py-5 rounded-[2rem] font-black text-sm uppercase tracking-widest shadow-xl shadow-brand/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+          >
+            Next <ArrowRight className="w-4 h-4" />
+          </button>
+        ) : (
+          <button
+            onClick={onComplete}
+            className="w-full bg-brand text-white py-5 rounded-[2rem] font-black text-sm uppercase tracking-widest shadow-xl shadow-brand/20 active:scale-95 transition-all"
+          >
+            Get Started & Sync City Data
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // --- PROFILE SCREEN ---
 
-export const MobileProfile = () => {
+export const MobileProfile = ({ onSignOut }: { onSignOut?: () => void }) => {
   return (
     <div className="pb-24 pt-2">
       <div className="flex flex-col items-center py-10 mb-6 bg-white rounded-[2.5rem] shadow-sm border border-slate-100">
@@ -708,7 +796,7 @@ export const MobileProfile = () => {
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400" />
           </button>
-          <button className="w-full flex items-center justify-between p-5 text-left active:bg-slate-50 transition-colors">
+          <button className="w-full flex items-center justify-between p-5 text-left active:bg-slate-50 transition-colors border-b border-slate-50">
             <div className="flex items-center gap-4">
               <div className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center">
                 <Info className="w-5 h-5 text-slate-400" />
@@ -716,6 +804,19 @@ export const MobileProfile = () => {
               <span className="font-bold text-slate-700 text-sm">About HeatWatch</span>
             </div>
             <ChevronRight className="w-4 h-4 text-slate-400" />
+          </button>
+
+          <button
+            onClick={onSignOut}
+            className="w-full flex items-center justify-between p-5 text-left bg-red-50/50 hover:bg-red-50 text-red-600 transition-colors"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-10 h-10 bg-red-100/60 rounded-xl flex items-center justify-center">
+                <LogOut className="w-5 h-5 text-red-600" />
+              </div>
+              <span className="font-black text-sm">Sign Out & Reset Session</span>
+            </div>
+            <ChevronRight className="w-4 h-4 text-red-400" />
           </button>
 
           <div className="p-6 bg-slate-50/50">
@@ -733,4 +834,4 @@ export const MobileProfile = () => {
       </div>
     </div>
   )
-}
+}

@@ -13,13 +13,17 @@ import {
   MobileHeatCheck,
   MobileSurvey,
   MobileAlerts,
-  MobileProfile
+  MobileProfile,
+  MobileOnboarding
 } from '../pages/Pages'
 
 type MobilePageId = 'home' | 'heatcheck' | 'survey' | 'alerts' | 'profile'
 
 export const MobileApp = () => {
   const [activeTab, setActiveTab] = useState<MobilePageId>('home')
+  const [hasOnboarded, setHasOnboarded] = useState<boolean>(() => {
+    return localStorage.getItem('heatwatch_onboarded') === 'true'
+  })
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
@@ -28,13 +32,27 @@ export const MobileApp = () => {
     }
   }, [])
 
+  const handleCompleteOnboarding = () => {
+    localStorage.setItem('heatwatch_onboarded', 'true')
+    setHasOnboarded(true)
+  }
+
+  const handleSignOut = () => {
+    localStorage.removeItem('heatwatch_onboarded')
+    setHasOnboarded(false)
+    setActiveTab('home')
+  }
+
   const renderPage = () => {
+    if (!hasOnboarded) {
+      return <MobileOnboarding onComplete={handleCompleteOnboarding} />
+    }
     switch (activeTab) {
       case 'home': return <MobileHome onNavigate={(p: any) => setActiveTab(p as MobilePageId)} />
       case 'heatcheck': return <MobileHeatCheck />
       case 'survey': return <MobileSurvey />
       case 'alerts': return <MobileAlerts />
-      case 'profile': return <MobileProfile />
+      case 'profile': return <MobileProfile onSignOut={handleSignOut} />
       default: return <MobileHome onNavigate={(p: any) => setActiveTab(p as MobilePageId)} />
     }
   }

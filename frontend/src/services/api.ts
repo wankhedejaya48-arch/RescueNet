@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core'
 import type {
   ActionExplanationResponse,
   AIOverviewResponse,
@@ -15,7 +16,17 @@ import type {
   WeatherResponse,
 } from '../types'
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8001'
+function getApiBaseUrl(): string {
+  if (import.meta.env.VITE_API_BASE_URL) {
+    return import.meta.env.VITE_API_BASE_URL
+  }
+  if (Capacitor.isNativePlatform()) {
+    return 'http://10.0.2.2:8001'
+  }
+  return 'http://127.0.0.1:8001'
+}
+
+const API_BASE_URL = getApiBaseUrl()
 export const DEFAULT_COORDINATES = { latitude: 18.5204, longitude: 73.8567, location: 'Pune' }
 
 async function get<T>(path: string): Promise<T> {

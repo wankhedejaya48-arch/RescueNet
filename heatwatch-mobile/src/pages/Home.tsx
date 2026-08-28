@@ -1,12 +1,11 @@
-import { HeatRiskCard } from '../components/HeatRiskCard.tsx';
 import { useHomeData } from '../hooks/useHomeData.ts';
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
-import { Droplets, Wind, Sun, Gauge, Thermometer, RefreshCw, ChevronRight, Cloud, MapPin, CloudRain, Navigation, Eye, Sunrise, Sunset } from 'lucide-react';
-import { clsx } from 'clsx';
-import { defaultRisk, defaultWeather, type WeatherResponse } from '../types';
+import { Droplets, Sun, Gauge, Thermometer, RefreshCw, MapPin, CloudRain, Navigation, Eye, Sunrise, Sunset } from 'lucide-react';
+import { defaultWeather, type WeatherResponse } from '../types';
+import { ErrorScreen } from './ErrorScreen.tsx';
 
 export function Home() {
-  const { weather, risk, refresh } = useHomeData();
+  const { weather, risk, thermal, forecast, loading, error, refresh } = useHomeData();
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -15,93 +14,53 @@ export function Home() {
   }, []);
 
   const safeWeather: WeatherResponse = weather ?? defaultWeather;
-  const safeRisk = risk ?? defaultRisk;
-  const currentHour = Math.max(0, safeWeather.hourly.time.findIndex((time) => time >= safeWeather.observed_at));
+
+  if (error && !weather) return <ErrorScreen onRetry={refresh} message={error} />;
+  if (loading && !weather) return <div className="min-h-screen flex items-center justify-center text-blue-700 font-bold">Loading live weather...</div>;
 
   return (
-    <div className="space-y-8 pb-12">
-      <header className="flex justify-between items-center px-1">
+    <div className="min-h-screen bg-slate-50 text-slate-900 px-4 sm:px-6 py-6 pb-28">
+      <header className="flex justify-between items-center px-1 mb-4">
         <div className="space-y-0.5">
           <h1 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-            <span className="text-blue-600">HeatWatch</span>
+            <span className="text-slate-900">Pimpri Chinchwad</span>
           </h1>
-          <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">{now.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })} • {now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })} IST</p>
+          <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">Pune · {now.toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })} • {now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true })} IST</p>
         </div>
-        <button onClick={refresh} className="p-2.5 bg-white shadow-sm rounded-2xl text-slate-400 hover:text-blue-600 transition-colors">
+        <button onClick={refresh} className="p-2.5 bg-white border border-slate-200 rounded-3xl text-slate-600 hover:text-blue-600 shadow-sm transition-colors" aria-label="Refresh weather">
           <RefreshCw size={20} />
         </button>
       </header>
 
+
       <WeatherHero weather={safeWeather} now={now} />
 
-      <HeatRiskCard
-        score={safeRisk.score}
-        level={safeRisk.level}
-        location={safeWeather.location}
-        temp={safeWeather.conditions.temperature_c}
-        feelsLike={safeWeather.conditions.apparent_temperature_c}
-      />
-
-      <WardHeatMap />
+      {risk && thermal && <section className="origin-risk-summary" aria-label="Current heat risk">
+        <div><span>Heat Risk</span><strong>{risk.score}/100</strong><b>{risk.level.toUpperCase()}</b><small>{riskRecommendation(risk.level)}</small></div>
+        <div><span>Estimated WBGT</span><strong>{thermal.estimated_wbgt_c.toFixed(1)}°C</strong><small>Estimated, not measured</small></div>
+        <div><span>Heat Index</span><strong>{thermal.heat_index_c.toFixed(1)}°C</strong><small>{risk.peak_window ? `Peak ${risk.peak_window.formatted_time}` : 'Live conditions'}</small></div>
+      </section>}
 
       <PremiumWidgets weather={safeWeather} />
 
-      <section className="space-y-4">
-        <div className="flex justify-between items-center px-2">
-          <h3 className="text-slate-900 text-sm font-black tracking-tight">Weather Overview</h3>
-          <button className="text-blue-600 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1">
-            See More <ChevronRight size={10} />
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <MetricSmall icon={Thermometer} label="Temp" value={`${Math.round(weather.conditions.temperature_c)}°`} color="text-orange-500" />
-          <MetricSmall icon={Droplets} label="Humidity" value={`${weather.conditions.humidity_percent}%`} color="text-blue-500" />
-          <MetricSmall icon={Sun} label="Heat Index" value={`${Math.round(weather.conditions.apparent_temperature_c)}°`} color="text-orange-600" />
-          <MetricSmall icon={Sun} label="UV Index" value={Math.round(weather.conditions.uv_index)} color="text-red-500" />
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-           <div className="bg-white rounded-3xl p-4 shadow-sm border border-slate-50 flex flex-col items-center gap-2">
-              <Sun size={18} className="text-orange-500" />
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">UV Index</span>
-              <span className="text-lg font-black text-slate-900">{Math.round(weather.conditions.uv_index)}</span>
-              <span className="text-[8px] font-bold text-red-500 uppercase">Very High</span>
-           </div>
-           <div className="bg-white rounded-3xl p-4 shadow-sm border border-slate-50 flex flex-col items-center gap-2">
-              <Wind size={18} className="text-blue-500" />
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Wind</span>
-              <span className="text-lg font-black text-slate-900">{Math.round(weather.conditions.wind_speed_kph)}</span>
-              <span className="text-[8px] font-bold text-slate-400 uppercase">{compassLabel(weather.wind_direction_deg)} • KM/H</span>
-           </div>
-           <div className="bg-white rounded-3xl p-4 shadow-sm border border-slate-50 flex flex-col items-center gap-2">
-              <Gauge size={18} className="text-slate-400" />
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Air Quality</span>
-              <span className="text-lg font-black text-slate-900">{Math.round(weather.air_quality.european_aqi)}</span>
-              <span className="text-[8px] font-bold text-orange-500 uppercase">Moderate</span>
-           </div>
-        </div>
+      <section className="origin-readiness origin-readiness-panel" aria-label="Outdoor readiness">
+        <WidgetHeading icon={Sun} title="Outdoor Readiness" />
+        <span>Outdoor activities <b>Unsuitable</b></span>
+        <span>Stargazing <b>Poor</b></span>
       </section>
 
-      <section className="space-y-4">
-        <h3 className="text-slate-900 text-sm font-black tracking-tight px-2">Daily Forecast</h3>
-        <div className="bg-white rounded-[32px] p-6 shadow-sm border border-slate-50 overflow-x-auto">
-          <div className="flex justify-between min-w-[320px]">
-            {safeWeather.hourly.time.slice(currentHour, currentHour + 6).map((time, index) => <ForecastDay key={time} time={index === 0 ? 'Now' : formatForecastTime(time)} icon={index === 0 ? Sun : Cloud} temp={Math.round(safeWeather.hourly.temperature_c[currentHour + index] ?? 24.5)} active={index === 0} />)}
-          </div>
-        </div>
-      </section>
+      {forecast?.days.length ? <section className="origin-forecast" aria-label="Five day forecast">
+        <div className="origin-widget-heading"><Sun size={16} /><span>5-Day Forecast</span></div>
+        <div className="origin-forecast-grid">{forecast.days.map((day) => <div key={day.date}><b>{new Date(day.date).toLocaleDateString('en-IN', { weekday: 'short' })}</b><span>{day.condition}</span><strong>{Math.round(day.high_c)}° / {Math.round(day.low_c)}°</strong><small>{day.risk_level ?? 'Unavailable'} · {day.risk_score ?? '--'}</small><em>Peak {day.peak_time_local ?? 'Unavailable'}</em></div>)}</div>
+      </section> : null}
+
     </div>
   );
 }
 
-function formatForecastTime(value: string) {
-  return new Date(value).toLocaleTimeString('en-IN', { hour: 'numeric', hour12: true });
-}
-
 export function WeatherHero({ weather, now }: { weather: NonNullable<ReturnType<typeof useHomeData>['weather']>; now: Date }) {
   const conditions = weather.conditions;
-  return <button type="button" className="origin-hero text-left w-full" onClick={() => openWeatherSearch('current weather forecast pune')} aria-label="Search current Pune weather"><div className="origin-rain" aria-hidden="true">{Array.from({ length: 18 }, (_, index) => <i key={index} style={{ left: `${(index * 17) % 100}%`, animationDelay: `${(index % 7) * -0.45}s`, animationDuration: `${1.4 + (index % 4) * 0.35}s` }} />)}<b /><b /><b /></div><div className="origin-hero-top"><div><span className="origin-eyebrow"><CloudRain size={14} /> LIVE WEATHER · {now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} IST</span><h2>{conditions.temperature_c.toFixed(1)}°C</h2><p>{conditions.condition} <span>•</span> Feels like {conditions.apparent_temperature_c.toFixed(1)}°C</p></div><div className="origin-location"><MapPin size={16} /><select defaultValue={weather.location} aria-label="Select location" onClick={(event) => event.stopPropagation()}><option>Pune</option><option>Shivajinagar</option><option>Hadapsar</option><option>Kothrud</option></select><ChevronRight size={15} /></div></div><div className="origin-hero-bottom"><span>Visibility {weather.visibility_km.toFixed(1)} km</span><span>Updated {formatWeatherTime(weather.observed_at)}</span><span>{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</span></div></button>;
+  return <section className="origin-hero" aria-label="Current weather"><div className="origin-clouds" aria-hidden="true"><i /><i /><i /></div><div className="origin-hero-top"><div><span className="origin-eyebrow"><CloudRain size={14} /> {weather.location === 'Pune' ? 'PIMPRI CHINCHWAD' : weather.location.toUpperCase()} · LIVE</span><h2>{Math.round(conditions.temperature_c)}°C</h2><p>{conditions.condition} <span>•</span> Feels like {Math.round(conditions.apparent_temperature_c)}°C</p></div><div className="origin-hero-side"><div className="origin-location"><MapPin size={15} />{weather.location === 'Pune' ? 'Pune' : weather.location}</div><span className="origin-aqi-chip">AQI · PM2.5 {Math.round(weather.air_quality.pm2_5)}</span></div></div><div className="origin-hero-bottom"><span>Visibility {weather.visibility_km.toFixed(1)} km</span><span>Updated {formatWeatherTime(weather.observed_at)}</span><span>{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</span></div></section>;
 }
 
 function formatWeatherTime(value: string) {
@@ -109,7 +68,7 @@ function formatWeatherTime(value: string) {
 }
 
 function uvLabel(value: number) {
-  if (value < 3) return 'Weak';
+  if (value < 3) return 'Weakest';
   if (value < 6) return 'Moderate';
   if (value < 8) return 'High';
   return 'Extreme';
@@ -118,6 +77,12 @@ function uvLabel(value: number) {
 function compassLabel(degrees: number) {
   const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
   return directions[Math.round(degrees / 45) % directions.length];
+}
+
+function riskRecommendation(level: string) {
+  if (level === 'severe' || level === 'extreme') return 'Avoid non-essential outdoor activity.';
+  if (level === 'high') return 'Use shade and hydrate frequently.';
+  return 'Stay hydrated and monitor conditions.';
 }
 
 function openWeatherSearch(query: string) {
@@ -136,36 +101,3 @@ export function PremiumWidgets({ weather }: { weather: NonNullable<ReturnType<ty
 function WidgetHeading({ icon: Icon, title }: { icon: ComponentType<{ size?: number }>; title: string }) { return <div className="origin-widget-heading"><Icon size={16} /><span>{title}</span></div>; }
 function ActivityIcon({ size = 16 }: { size?: number }) { return <span style={{ fontSize: size }}>◉</span>; }
 
-function WardHeatMap() {
-  const wards = [
-    ['Shivajinagar', 'Moderate', 'bg-emerald-500'],
-    ['Hadapsar', 'High', 'bg-red-500'],
-    ['Katraj', 'Moderate', 'bg-amber-500'],
-    ['Baner', 'Low', 'bg-emerald-500'],
-    ['Kothrud', 'High', 'bg-red-500'],
-  ];
-  return <section className="bg-white rounded-3xl p-5 shadow-sm border border-slate-50 space-y-4"><div className="flex items-center justify-between"><div><h3 className="text-slate-900 text-sm font-black">Pune Ward Heat Map</h3><p className="text-slate-400 text-[10px] font-medium">Live neighborhood heat indicators</p></div><MapPin size={18} className="text-blue-500" /></div><div className="relative h-44 overflow-hidden rounded-2xl bg-blue-50"><div className="absolute inset-0 opacity-50" style={{ backgroundImage: 'linear-gradient(#bfdbfe 1px, transparent 1px), linear-gradient(90deg, #bfdbfe 1px, transparent 1px)', backgroundSize: '28px 28px' }} />{wards.map(([name, level, color], index) => <button key={name} title={`${name}: ${level}`} className={`absolute w-5 h-5 rounded-full border-4 border-white shadow-lg ${color}`} style={{ left: `${12 + index * 19}%`, top: `${28 + (index % 3) * 20}%` }} />)}<span className="absolute bottom-2 left-3 text-[9px] font-bold tracking-widest text-blue-400">PUNE MUNICIPAL LIMITS</span></div><div className="flex flex-wrap gap-3 text-[10px] font-bold text-slate-500">{[['bg-emerald-500', 'Low / Moderate'], ['bg-amber-500', 'High'], ['bg-red-500', 'Very High']].map(([color, label]) => <span key={label} className="flex items-center gap-1.5"><i className={`w-2 h-2 rounded-full ${color}`} />{label}</span>)}</div><div className="grid grid-cols-2 sm:grid-cols-5 gap-2">{wards.map(([name, level, color]) => <div key={name} className="rounded-xl bg-slate-50 p-2"><span className="block text-[10px] font-bold text-slate-700">{name}</span><span className="flex items-center gap-1 text-[9px] text-slate-400"><i className={`w-1.5 h-1.5 rounded-full ${color}`} />{level}</span></div>)}</div></section>;
-}
-
-function MetricSmall({ icon: Icon, label, value, color }: any) {
-  return (
-    <div className="bg-white rounded-2xl p-3 shadow-sm border border-slate-50 flex flex-col items-center gap-1">
-      <Icon size={14} className={color} />
-      <span className="text-xs font-black text-slate-900">{value}</span>
-      <span className="text-[8px] font-bold text-slate-400 uppercase tracking-tighter">{label}</span>
-    </div>
-  );
-}
-
-function ForecastDay({ time, icon: Icon, temp, active }: any) {
-  return (
-    <div className={clsx(
-      "flex flex-col items-center gap-3 px-3 py-1 rounded-2xl",
-      active && "bg-blue-50/50"
-    )}>
-      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">{time}</span>
-      <Icon size={20} className={active ? "text-orange-500" : "text-slate-300"} />
-      <span className="text-sm font-black text-slate-900">{temp}°C</span>
-    </div>
-  );
-}

@@ -21,6 +21,8 @@ export interface WeatherResponse {
   air_quality: AirQuality;
   hourly: HourlyWeather;
   daily: DailyWeather;
+  sunrise?: string;
+  sunset?: string;
 }
 
 export interface AirQuality {
@@ -89,6 +91,27 @@ export interface RiskResponse {
   score: number;
   drivers: RiskDriver[];
   peak_window?: PeakHeatWindow;
+}
+
+export interface ThermalResponse {
+  heat_index_c: number;
+  estimated_wbgt_c: number;
+  thermal_stress_level: string;
+}
+
+export interface ForecastDay {
+  date: string;
+  condition: string;
+  high_c: number;
+  low_c: number;
+  risk_level: RiskLevel | null;
+  risk_score: number | null;
+  peak_time_local: string | null;
+}
+
+export interface ForecastResponse {
+  location: string;
+  days: ForecastDay[];
 }
 
 export const defaultRisk: RiskResponse = {

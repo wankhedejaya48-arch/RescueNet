@@ -57,8 +57,7 @@ export function HeatCheck() {
     location_ward: 'Pune', // Default
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
-  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const navigate = useNavigate();
 
   const handleSelect = (value: string) => {
@@ -74,8 +73,7 @@ export function HeatCheck() {
     setIsSubmitting(true);
     try {
       await observationService.submitObservation(formData as ObservationPayload);
-      setShowSuccessModal(true);
-      setIsSuccess(true);
+      setSubmitted(true);
     } catch (err) {
       console.error('Submission failed:', err);
     } finally {
@@ -83,7 +81,7 @@ export function HeatCheck() {
     }
   };
 
-  if (isSuccess || showSuccessModal) {
+  if (submitted) {
     return (
       <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-6">
        <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-white rounded-3xl p-8 max-w-sm w-full text-center space-y-5 shadow-2xl">
@@ -95,24 +93,23 @@ export function HeatCheck() {
           <CheckCircle2 size={64} className="text-white" />
         </motion.div>
         <div className="space-y-3">
-           <h2 className="text-2xl font-black text-slate-900 tracking-tight">Observation Submitted Successfully!</h2>
+           <h2 className="text-2xl font-black text-slate-900 tracking-tight">Observation Submitted!</h2>
           <p className="text-slate-500 font-medium max-w-[260px] mx-auto">
-             Aapka response Pune Heat Action Plan me successfully record ho chuka hai. Thank you for helping your community stay safe!
+             Aapka heat check observation Pune Heat Action Plan me successfully record ho chuka hai.
           </p>
         </div>
         <button
           onClick={() => {
-            setIsSuccess(false);
-            setShowSuccessModal(false);
+            setSubmitted(false);
             setCurrentStep(0);
             setFormData({ location_ward: 'Pune' });
             navigate('/');
           }}
           className="px-10 py-4 bg-blue-600 text-white rounded-2xl font-bold shadow-xl shadow-blue-600/10 transition-all active:scale-95"
         >
-          Return to Home
+          Back to Home
         </button>
-        <button onClick={() => { setIsSuccess(false); setShowSuccessModal(false); setCurrentStep(0); navigate('/alerts'); }} className="w-full py-3 text-blue-600 font-bold">View Live Alerts</button>
+        <button onClick={() => { setSubmitted(false); setCurrentStep(0); navigate('/alerts'); }} className="w-full py-3 text-blue-600 font-bold">View Alerts</button>
        </motion.div>
       </div>
     );

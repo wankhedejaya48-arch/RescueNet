@@ -66,6 +66,10 @@ class WeatherService:
                     **self._normalise_conditions(current),
                 ),
                 source="open-meteo",
+                wind_direction_deg=current.get("wind_direction_10m"),
+                visibility_km=(current.get("visibility") or 0) / 1000,
+                sunrise=self._parse_timestamp(payload["daily"]["sunrise"][0]) if payload.get("daily", {}).get("sunrise") else None,
+                sunset=self._parse_timestamp(payload["daily"]["sunset"][0]) if payload.get("daily", {}).get("sunset") else None,
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise WeatherServiceError("Open-Meteo returned an unexpected current-weather payload") from exc
@@ -165,9 +169,9 @@ class WeatherService:
         params = {
             "latitude": latitude,
             "longitude": longitude,
-            "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure,dew_point_2m,wet_bulb_temperature_2m,shortwave_radiation,direct_radiation,diffuse_radiation,cloud_cover,uv_index,apparent_temperature,weather_code",
+            "current": "temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,visibility,surface_pressure,dew_point_2m,wet_bulb_temperature_2m,shortwave_radiation,direct_radiation,diffuse_radiation,cloud_cover,uv_index,apparent_temperature,weather_code",
             "hourly": "temperature_2m,relative_humidity_2m,wind_speed_10m,surface_pressure,dew_point_2m,wet_bulb_temperature_2m,shortwave_radiation,direct_radiation,diffuse_radiation,cloud_cover,uv_index,apparent_temperature,weather_code",
-            "daily": "weather_code,temperature_2m_max,temperature_2m_min",
+            "daily": "weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset",
             "forecast_days": 5,
             "timezone": "UTC",
         }

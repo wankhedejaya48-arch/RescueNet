@@ -1,8 +1,10 @@
 """Service logic for Phase 6 historical intelligence, early warnings, alerts, and response tracking."""
 
+import asyncio
 from datetime import UTC, datetime
 from threading import Lock
 from typing import Literal
+
 
 from models.intelligence import (
     AlertsResponse,
@@ -219,10 +221,7 @@ async def get_24h_heat_trend(
 
 
 async def get_heat_alerts() -> AlertsResponse:
-    alerts: list[HeatAlert] = []
-
-    for loc in PUNE_WARDS:
-
+    async def process_ward_alert(loc: dict) -> HeatAlert | None:
         try:
             trend = await get_24h_heat_trend(
                 location=loc["name"],
@@ -231,7 +230,7 @@ async def get_heat_alerts() -> AlertsResponse:
             )
             peak = trend.peak_point
             if not peak:
-                continue
+                return None
 
             alert_id = f"alert-{loc['id']}"
 
@@ -239,10 +238,10 @@ async def get_heat_alerts() -> AlertsResponse:
                 status_override = _alert_status_store.get(alert_id, "active")
 
             rec_map: dict[RiskLevel, str] = {
-                "Low": "Maintain standard routine preparedness and hydration checks.",
-                "Moderate": "Prepare hydration resources and shaded rest areas prior to peak window.",
-                "High": "Activate municipal cooling centers and issue targeted heat advisories.",
-                "Severe": "Mobilize emergency heat response protocols and halt non-essential outdoor labor.",
+                "low": "Maintain standard routine preparedness and hydration checks.",
+                "moderate": "Prepare hydration resources and shaded rest areas prior to peak window.",
+                "high": "Activate municipal cooling centers and issue targeted heat advisories.",
+                "severe": "Mobilize emergency heat response protocols and halt non-essential outdoor labor.",
             }
 
             created_time_str = f"Today, {format_pune_time(datetime.now(UTC))}"
@@ -257,28 +256,28 @@ async def get_heat_alerts() -> AlertsResponse:
             else:
                 alert_type = "current_alert"
 
-            alerts.append(
-                HeatAlert(
-                    id=alert_id,
-                    alert_type=alert_type,  # type: ignore
-                    severity=peak.risk_level,
-                    ward=loc["name"],
-                    ward_id=loc["id"],
-                    risk_score=peak.risk_score,
-                    current_risk_score=current_risk_score,
-                    expected_peak_score=peak.risk_score,
-                    expected_peak_time=peak.formatted_time,
-                    created_at=created_time_str,
-                    status=status_override,  # type: ignore
-                    recommended_response=rec_map.get(peak.risk_level, "Prepare hydration and municipal response."),
-                )
+            return HeatAlert(
+                id=alert_id,
+                alert_type=alert_type,  # type: ignore
+                severity=peak.risk_level,
+                ward=loc["name"],
+                ward_id=loc["id"],
+                risk_score=peak.risk_score,
+                current_risk_score=current_risk_score,
+                expected_peak_score=peak.risk_score,
+                expected_peak_time=peak.formatted_time,
+                created_at=created_time_str,
+                status=status_override,  # type: ignore
+                recommended_response=rec_map.get(peak.risk_level, "Prepare hydration and municipal response."),
             )
-
         except Exception:
-            continue
+            return None
 
+    results = await asyncio.gather(*[process_ward_alert(loc) for loc in PUNE_WARDS])
+    alerts: list[HeatAlert] = [item for item in results if item is not None]
     active_count = sum(1 for a in alerts if a.status == "active")
     return AlertsResponse(alerts=alerts, active_count=active_count)
+
 
 
 def update_alert_status(alert_id: str, new_status: str) -> None:
