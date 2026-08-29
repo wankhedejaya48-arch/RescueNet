@@ -5,7 +5,7 @@ import { useState, type ReactNode } from 'react';
 import { clsx } from 'clsx';
 
 export function Profile() {
-  const { user, signOut } = useAuth();
+  const { signOut } = useAuth();
   const [modal, setModal] = useState<string | null>(null);
   const [ward, setWard] = useState(() => localStorage.getItem('hw_ward') || 'Shivajinagar');
   const [notifications, setNotifications] = useState(() => localStorage.getItem('hw_notifications') !== 'false');
@@ -34,10 +34,10 @@ export function Profile() {
           <div className="absolute bottom-0 right-0 w-8 h-8 bg-green-500 border-4 border-white rounded-full z-20 shadow-sm" />
         </motion.div>
         <div className="space-y-1">
-          <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-none">{user?.name || 'Citizen User'}</h1>
+          <h1 className="text-2xl font-black text-slate-900 tracking-tight leading-none">Citizen User</h1>
           <div className="flex items-center justify-center gap-1.5">
              <MapPin size={12} className="text-blue-500" />
-             <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">{ward}, Pune</p>
+             <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">Shivajinagar, Pune</p>
           </div>
         </div>
       </header>

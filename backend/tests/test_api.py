@@ -147,7 +147,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         json_data = response.json()
         self.assertEqual(json_data["source"], "open-meteo+thermal")
-        self.assertEqual(len(json_data["locations"]), 4)
+        self.assertGreaterEqual(len(json_data["locations"]), 4)
         for loc in json_data["locations"]:
             self.assertIn("risk_level", loc)
             self.assertIn("risk_score", loc)

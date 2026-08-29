@@ -8,7 +8,6 @@ from models.risk import RiskLevel
 DataSource = Literal["mock", "open-meteo"]
 
 
-
 class WeatherConditions(BaseModel):
     temperature_c: float | None = Field(default=None, description="Air temperature in degrees Celsius")
     apparent_temperature_c: float | None = Field(default=None, description="Apparent temperature in degrees Celsius")
@@ -50,21 +49,27 @@ class ForecastPeakConditions(BaseModel):
     uv_index: float | None = None
     heat_index_c: float | None = None
     estimated_wbgt_c: float | None = None
+    utci_c: float | None = None
 
 
 class ForecastDay(BaseModel):
     date: date
+    day_name: str = "Today"
     condition: str
     weather_code: int = Field(ge=0, description="WMO weather interpretation code")
     high_c: float
     low_c: float
     risk_level: RiskLevel | None = None
+    risk_category: str = "MODERATE"
     risk_score: int | None = Field(default=None, ge=0, le=100)
+    heat_index_c: float | None = None
+    wbgt_c: float | None = None
+    utci_c: float | None = None
+    expected_health_impact: str = "Moderate thermal load on outdoor commuters and laborers."
+    recommended_action: str = "Maintain hydration and schedule breaks in shaded areas."
     peak_time: datetime | None = None
     peak_time_local: str | None = None
     peak_conditions: ForecastPeakConditions | None = None
-
-
 
 
 class ForecastResponse(BaseModel):

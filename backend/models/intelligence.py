@@ -1,4 +1,4 @@
-"""Pydantic schemas for Phase 6 historical trends, early warnings, alerts, and response tracking."""
+"""Pydantic schemas for historical trends, early warnings, alerts, and response tracking."""
 
 from datetime import datetime
 from typing import Literal
@@ -18,6 +18,7 @@ class HourlyHeatPoint(BaseModel):
     humidity_percent: float | None = Field(default=None, description="Relative humidity percentage")
     heat_index_c: float | None = Field(default=None, description="NWS Heat Index in Celsius")
     estimated_wbgt_c: float | None = Field(default=None, description="Estimated WBGT in Celsius")
+    utci_c: float | None = Field(default=None, description="UTCI in Celsius")
     uv_index: float | None = Field(default=None, description="UV index")
     risk_score: int = Field(ge=0, le=100, description="Calculated heat risk score 0-100")
     risk_level: RiskLevel = Field(description="Calculated risk level")
@@ -39,9 +40,13 @@ class HeatAlert(BaseModel):
     """Municipal heat risk alert."""
 
     id: str = Field(description="Unique alert identifier e.g. 'alert-shivajinagar-01'")
-    alert_type: Literal["forecast_warning", "current_alert", "early_warning"] = Field(
+    alert_type: str = Field(
         default="forecast_warning",
-        description="Type of alert e.g. 'forecast_warning', 'current_alert', 'early_warning'"
+        description="Type of alert or title e.g. 'Yellow Heat Advisory - Hadapsar'"
+    )
+    category: str = Field(
+        default="Advisories",
+        description="Category: 'Critical', 'Advisories', 'Hydration Points', 'Cooling Centres'"
     )
     severity: RiskLevel = Field(description="Alert severity level")
     ward: str = Field(description="Municipal ward name")
@@ -53,7 +58,8 @@ class HeatAlert(BaseModel):
     created_at: str = Field(description="Observed/created timestamp e.g. 'Today, 09:00 AM'")
     status: Literal["active", "acknowledged", "resolved"] = Field(default="active", description="Alert status")
     recommended_response: str = Field(description="Recommended response action")
-
+    reason: str = Field(default="Elevated thermal load detected.", description="Underlying trigger reason")
+    translations: dict[str, dict] = Field(default_factory=dict, description="Multilingual text for mr and hi")
 
 
 class AlertsResponse(BaseModel):
@@ -96,3 +102,61 @@ class StatusUpdatePayload(BaseModel):
     """Payload for updating status of an alert or action."""
 
     status: str = Field(description="New status string e.g. 'acknowledged' or 'completed'")
+
+
+# SMS / WhatsApp Demo Alert Models
+class SendAlertPayload(BaseModel):
+    recipient: str = Field(description="Phone number or channel recipient identifier")
+    channel: Literal["sms", "whatsapp"] = Field(default="sms", description="Delivery channel")
+    language: Literal["en", "mr", "hi"] = Field(default="mr", description="Language code")
+    risk_level: str = Field(default="HIGH", description="Risk level (LOW, MODERATE, HIGH, VERY_HIGH, EXTREME)")
+    message: str = Field(description="Message body text")
+    ward: str = Field(default="Shivajinagar", description="Target ward name")
+
+
+class SendAlertResponse(BaseModel):
+    status: str = "DEMO NOTIFICATION"
+    delivery_status: str = "simulated"
+    channel: str
+    recipient: str
+    language: str
+    risk_level: str
+    ward: str
+    message: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    log_notice: str = "Notification processed in DEMO MODE. Provider gateway abstracted."
+
+
+# Admin Trigger / Heat Action Plan Models
+class AdminTriggerPayload(BaseModel):
+    ward: str = Field(description="Target ward name e.g. 'Shivajinagar'")
+    action: str = Field(description="Action key e.g. 'ACTIVATE_COOLING_CENTRE'")
+    department: str = Field(default="Municipal Administration", description="Responsible department")
+    priority: str = Field(default="HIGH", description="Priority level")
+
+
+class AdminTriggerResponse(BaseModel):
+    status: str = "dispatched"
+    action: str
+    ward: str
+    risk_level: str
+    department: str
+    dispatched_at: datetime = Field(default_factory=datetime.utcnow)
+    message: str
+
+
+class AdminActionItem(BaseModel):
+    action_code: str
+    title: str
+    description: str
+    department: str
+    trigger_threshold: str
+    status: str
+
+
+class WardAdminActionsResponse(BaseModel):
+    ward: str
+    risk_level: str
+    risk_score: int
+    readiness_status: str
+    recommended_actions: list[AdminActionItem]

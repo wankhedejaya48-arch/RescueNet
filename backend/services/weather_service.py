@@ -1,4 +1,4 @@
-"""Open-Meteo provider adapter for normalized HeatWatch weather data."""
+"""Open-Meteo provider adapter for normalized HeatWatch weather data and 5-day Heat Health Outlook."""
 
 from __future__ import annotations
 
@@ -28,18 +28,32 @@ def format_pune_time(dt: datetime) -> str:
 
 
 DEFAULT_LATITUDE = 18.5204
-
 DEFAULT_LONGITUDE = 73.8567
 OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 REQUEST_TIMEOUT_SECONDS = 10.0
 
 WEATHER_CONDITIONS: dict[int, str] = {
-    0: "Clear sky", 1: "Mainly clear", 2: "Partly cloudy", 3: "Overcast",
-    45: "Fog", 48: "Rime fog", 51: "Light drizzle", 53: "Moderate drizzle",
-    55: "Dense drizzle", 61: "Slight rain", 63: "Moderate rain", 65: "Heavy rain",
-    71: "Slight snow", 73: "Moderate snow", 75: "Heavy snow", 80: "Rain showers",
-    81: "Moderate rain showers", 82: "Violent rain showers", 95: "Thunderstorm",
-    96: "Thunderstorm with hail", 99: "Thunderstorm with heavy hail",
+    0: "Clear sky",
+    1: "Mainly clear",
+    2: "Partly cloudy",
+    3: "Overcast",
+    45: "Fog",
+    48: "Rime fog",
+    51: "Light drizzle",
+    53: "Moderate drizzle",
+    55: "Dense drizzle",
+    61: "Slight rain",
+    63: "Moderate rain",
+    65: "Heavy rain",
+    71: "Slight snow",
+    73: "Moderate snow",
+    75: "Heavy snow",
+    80: "Rain showers",
+    81: "Moderate rain showers",
+    82: "Violent rain showers",
+    95: "Thunderstorm",
+    96: "Thunderstorm with hail",
+    99: "Thunderstorm with heavy hail",
 }
 
 
@@ -68,8 +82,16 @@ class WeatherService:
                 source="open-meteo",
                 wind_direction_deg=current.get("wind_direction_10m"),
                 visibility_km=(current.get("visibility") or 0) / 1000,
-                sunrise=self._parse_timestamp(payload["daily"]["sunrise"][0]) if payload.get("daily", {}).get("sunrise") else None,
-                sunset=self._parse_timestamp(payload["daily"]["sunset"][0]) if payload.get("daily", {}).get("sunset") else None,
+                sunrise=(
+                    self._parse_timestamp(payload["daily"]["sunrise"][0])
+                    if payload.get("daily", {}).get("sunrise")
+                    else None
+                ),
+                sunset=(
+                    self._parse_timestamp(payload["daily"]["sunset"][0])
+                    if payload.get("daily", {}).get("sunset")
+                    else None
+                ),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise WeatherServiceError("Open-Meteo returned an unexpected current-weather payload") from exc
@@ -83,17 +105,27 @@ class WeatherService:
             hourly = payload["hourly"]
             hourly_observations = self._normalise_hourly(hourly)
             from services.risk_service import calculate_risk_assessment
-            from services.thermal_service import ThermalCalculationError, calculate_thermal_stress, thermal_inputs_from_weather
+            from services.thermal_service import (
+                ThermalCalculationError,
+                calculate_thermal_stress,
+                thermal_inputs_from_weather,
+            )
 
             days: list[ForecastDay] = []
-            for day, code, high, low in zip(
-                daily["time"], daily["weather_code"], daily["temperature_2m_max"],
-                daily["temperature_2m_min"], strict=True
+            for idx, (day, code, high, low) in enumerate(
+                zip(
+                    daily["time"],
+                    daily["weather_code"],
+                    daily["temperature_2m_max"],
+                    daily["temperature_2m_min"],
+                    strict=True,
+                )
             ):
                 day_date = datetime.fromisoformat(day).date()
                 day_hourly = [obs for obs in hourly_observations if obs.observed_at.date() == day_date]
                 max_score = -1
                 max_level = "low"
+                max_category = "LOW"
                 has_valid_risk = False
                 best_obs = None
                 best_stress = None
@@ -106,12 +138,16 @@ class WeatherService:
                             conditions=obs,
                             source="open-meteo",
                         )
-                        t_inputs = thermal_inputs_from_weather(weather_obs, latitude=latitude, longitude=longitude)
+                        t_inputs = thermal_inputs_from_weather(
+                            weather_obs, latitude=latitude, longitude=longitude
+                        )
                         t_stress = calculate_thermal_stress(t_inputs)
                         score, level, _ = calculate_risk_assessment(weather_obs, t_stress)
+                        category = "EXTREME" if score >= 81 else "VERY_HIGH" if score >= 61 else "HIGH" if score >= 41 else "MODERATE" if score >= 21 else "LOW"
                         if score > max_score:
                             max_score = score
                             max_level = level
+                            max_category = category
                             best_obs = obs
                             best_stress = t_stress
                         has_valid_risk = True
@@ -134,23 +170,59 @@ class WeatherService:
                         uv_index=best_obs.uv_index,
                         heat_index_c=best_stress.heat_index_c,
                         estimated_wbgt_c=best_stress.estimated_wbgt_c,
+                        utci_c=best_stress.utci_c,
                     )
+
+                # Day name label
+                if idx == 0:
+                    day_name = "Today"
+                elif idx == 1:
+                    day_name = "Day 2"
+                elif idx == 2:
+                    day_name = "Day 3"
+                elif idx == 3:
+                    day_name = "Day 4"
+                else:
+                    day_name = f"Day {idx + 1}"
+
+                # Health impact statement
+                if max_score >= 80:
+                    health_impact = "Extreme thermal stress: high risk of heat cramps, exhaustion, and stroke for exposed populations."
+                    rec_action = "Issue emergency heat alert, suspend outdoor work during peak midday, open municipal cooling hubs."
+                elif max_score >= 60:
+                    health_impact = "Very high thermal stress: potential heat fatigue and strain with prolonged outdoor physical exposure."
+                    rec_action = "Schedule mandatory shaded breaks, enforce hydration protocols, protect vulnerable demographics."
+                elif max_score >= 40:
+                    health_impact = "High thermal discomfort: elevated risk of dehydration for outdoor workers and commuters."
+                    rec_action = "Increase fluid intake, avoid direct sun between 12-3 PM, seek shaded transit corridors."
+                elif max_score >= 20:
+                    health_impact = "Moderate thermal conditions: minor discomfort during afternoon peak sun."
+                    rec_action = "Maintain regular water intake, take shade breaks as needed."
+                else:
+                    health_impact = "Low thermal stress: minimal public health impact expected."
+                    rec_action = "Normal outdoor routine. Standard precautions."
 
                 days.append(
                     ForecastDay(
                         date=day_date,
+                        day_name=day_name,
                         weather_code=code,
                         condition=self._weather_description(code),
                         high_c=high,
                         low_c=low,
                         risk_level=max_level if has_valid_risk and max_score >= 0 else None,
+                        risk_category=max_category,
                         risk_score=max_score if has_valid_risk and max_score >= 0 else None,
+                        heat_index_c=best_stress.heat_index_c if best_stress else None,
+                        wbgt_c=best_stress.estimated_wbgt_c if best_stress else None,
+                        utci_c=best_stress.utci_c if best_stress else None,
+                        expected_health_impact=health_impact,
+                        recommended_action=rec_action,
                         peak_time=peak_time,
                         peak_time_local=peak_time_local,
                         peak_conditions=peak_conditions,
                     )
                 )
-
 
             if len(days) != 5:
                 raise ValueError("Expected five forecast days")
@@ -163,7 +235,6 @@ class WeatherService:
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise WeatherServiceError("Open-Meteo returned an unexpected forecast payload") from exc
-
 
     async def _fetch(self, latitude: float, longitude: float) -> dict[str, Any]:
         params = {
@@ -202,9 +273,20 @@ class WeatherService:
 
     def _normalise_hourly(self, hourly: dict[str, list[Any]]) -> list[HourlyWeatherObservation]:
         fields = (
-            "time", "temperature_2m", "relative_humidity_2m", "wind_speed_10m", "surface_pressure", "dew_point_2m",
-            "wet_bulb_temperature_2m", "shortwave_radiation", "direct_radiation", "diffuse_radiation", "cloud_cover", "uv_index",
-            "apparent_temperature", "weather_code",
+            "time",
+            "temperature_2m",
+            "relative_humidity_2m",
+            "wind_speed_10m",
+            "surface_pressure",
+            "dew_point_2m",
+            "wet_bulb_temperature_2m",
+            "shortwave_radiation",
+            "direct_radiation",
+            "diffuse_radiation",
+            "cloud_cover",
+            "uv_index",
+            "apparent_temperature",
+            "weather_code",
         )
         series = [hourly[field] for field in fields]
         return [
@@ -231,7 +313,11 @@ class WeatherService:
             "cloud_cover_percent": values.get("cloud_cover"),
             "uv_index": values.get("uv_index"),
             "weather_code": weather_code,
-            "condition": self._weather_description(weather_code) if weather_code is not None else "Unknown conditions",
+            "condition": (
+                self._weather_description(weather_code)
+                if weather_code is not None
+                else "Unknown conditions"
+            ),
         }
 
 

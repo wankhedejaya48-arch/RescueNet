@@ -1,48 +1,38 @@
 import { useState, useEffect } from 'react';
-import { weatherService, riskService, thermalService, forecastService } from '../services/api.ts';
-import type { WeatherResponse, RiskResponse, ThermalResponse, ForecastResponse } from '../types';
+import { weatherService, riskService, thermalService, wardService } from '../services/api.ts';
+import { defaultRisk, defaultWeather, type WeatherResponse, type RiskResponse, type ThermalStressResponse, type WardsResponse } from '../types';
 
 export function useHomeData() {
-  const [weather, setWeather] = useState<WeatherResponse | null>(null);
-  const [risk, setRisk] = useState<RiskResponse | null>(null);
-  const [thermal, setThermal] = useState<ThermalResponse | null>(null);
-  const [forecast, setForecast] = useState<ForecastResponse | null>(null);
+  const [weather, setWeather] = useState<WeatherResponse>(defaultWeather);
+  const [risk, setRisk] = useState<RiskResponse>(defaultRisk);
+  const [thermal, setThermal] = useState<ThermalStressResponse | null>(null);
+  const [wardsData, setWardsData] = useState<WardsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [weatherRes, riskRes, thermalRes, forecastRes] = await Promise.allSettled([
+      const [weatherData, riskData, thermalData, wardsRes] = await Promise.all([
         weatherService.getCurrentWeather(),
         riskService.getRiskSummary(),
-        thermalService.getCurrentThermal(),
-        forecastService.getForecast(),
+        thermalService.getThermalStress(),
+        wardService.getAllWards(),
       ]);
-
-      if (weatherRes.status === 'fulfilled') setWeather(weatherRes.value);
-      if (riskRes.status === 'fulfilled') setRisk(riskRes.value);
-      if (thermalRes.status === 'fulfilled') setThermal(thermalRes.value);
-      if (forecastRes.status === 'fulfilled') setForecast(forecastRes.value);
-
-      if (
-        weatherRes.status === 'rejected' &&
-        riskRes.status === 'rejected' &&
-        thermalRes.status === 'rejected' &&
-        forecastRes.status === 'rejected'
-      ) {
-        setError('Unable to load weather data. Please check your connection.');
-      } else {
-        setError(null);
-      }
+      setWeather(weatherData);
+      setRisk(riskData);
+      setThermal(thermalData);
+      setWardsData(wardsRes);
+      setError(null);
     } catch (err) {
       console.error('Error fetching home data:', err);
+      setWeather(defaultWeather);
+      setRisk(defaultRisk);
       setError('Unable to load weather data. Please check your connection.');
     } finally {
       setLoading(false);
     }
   };
-
 
   useEffect(() => {
     fetchData();
@@ -50,5 +40,5 @@ export function useHomeData() {
     return () => clearInterval(interval);
   }, []);
 
-  return { weather, risk, thermal, forecast, loading, error, refresh: fetchData };
+  return { weather, risk, thermal, wardsData, loading, error, refresh: fetchData };
 }

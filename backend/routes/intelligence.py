@@ -1,13 +1,18 @@
-"""FastAPI routes for Phase 6 historical intelligence, early warnings, alerts, and response tracking."""
+"""FastAPI routes for historical intelligence, early warnings, alerts, multilingual support, and admin triggers."""
 
 from fastapi import APIRouter, HTTPException, Query
 
 from models.intelligence import (
+    AdminTriggerPayload,
+    AdminTriggerResponse,
     AlertsResponse,
     MunicipalResponseSummary,
     ResponseActionsResponse,
+    SendAlertPayload,
+    SendAlertResponse,
     StatusUpdatePayload,
     TrendsResponse,
+    WardAdminActionsResponse,
 )
 from services.intelligence_service import (
     IntelligenceServiceError,
@@ -15,11 +20,14 @@ from services.intelligence_service import (
     get_heat_alerts,
     get_municipal_summary,
     get_response_actions,
+    get_ward_admin_actions,
+    send_demo_alert,
+    trigger_admin_action,
     update_action_status,
     update_alert_status,
 )
 
-router = APIRouter(prefix="/api", tags=["Intelligence"])
+router = APIRouter(prefix="/api", tags=["Intelligence & Alerts"])
 
 
 @router.get("/trends", response_model=TrendsResponse)
@@ -37,11 +45,41 @@ async def get_trends_endpoint(
 
 @router.get("/alerts", response_model=AlertsResponse)
 async def get_alerts_endpoint() -> AlertsResponse:
-    """Retrieve active and historical municipal heat alerts across monitored wards."""
+    """Retrieve active municipal heat alerts across monitored wards."""
     try:
         return await get_heat_alerts()
     except IntelligenceServiceError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+from services.notification_service import SendAlertPayload as NotificationPayload, notification_service
+
+
+@router.post("/alerts/send")
+@router.post("/alerts/send", response_model=SendAlertResponse)
+async def send_alert_endpoint(payload: SendAlertPayload) -> SendAlertResponse:
+    """Dispatch or simulate a heat alert via SMS or WhatsApp with provider abstraction."""
+    notif_payload = NotificationPayload(
+        recipient=payload.recipient,
+        channel=payload.channel,
+        language=payload.language,
+        risk_level=payload.risk_level,
+        ward=payload.ward,
+        message=payload.message,
+    )
+    result = await notification_service.dispatch_alert(notif_payload)
+    return SendAlertResponse(
+        status=result.status,
+        delivery_status=result.delivery_status,
+        channel=result.channel,
+        recipient=result.recipient,
+        language=result.language,
+        risk_level=result.risk_level,
+        ward=result.ward,
+        message=result.message,
+        timestamp=result.timestamp,
+        log_notice=result.log_notice,
+    )
 
 
 @router.post("/alerts/{alert_id}/status")
@@ -55,6 +93,21 @@ async def update_alert_status_endpoint(
         return {"status": "ok", "alert_id": alert_id, "new_status": payload.status}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/admin/actions/{ward}", response_model=WardAdminActionsResponse)
+async def get_admin_actions_endpoint(ward: str) -> WardAdminActionsResponse:
+    """Retrieve administrative Heat Action Plan recommendations for a specific ward."""
+    try:
+        return await get_ward_admin_actions(ward)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@router.post("/admin/trigger", response_model=AdminTriggerResponse)
+async def post_admin_trigger_endpoint(payload: AdminTriggerPayload) -> AdminTriggerResponse:
+    """Register and trigger an administrative heat response action."""
+    return trigger_admin_action(payload)
 
 
 @router.get("/response-actions", response_model=ResponseActionsResponse)

@@ -8,6 +8,7 @@ router = APIRouter(prefix="/api", tags=["Thermal"])
 
 
 @router.get("/thermal", response_model=ThermalStressResponse)
+@router.get("/thermal-stress", response_model=ThermalStressResponse)
 async def read_thermal(
     latitude: float = Query(default=DEFAULT_LATITUDE, ge=-90, le=90),
     longitude: float = Query(default=DEFAULT_LONGITUDE, ge=-180, le=180),

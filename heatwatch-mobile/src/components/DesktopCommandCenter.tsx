@@ -86,7 +86,57 @@ function RiskMap() { const [filter, setFilter] = useState('All'); const all = lo
 function LocationDetail() { const facilities: Array<[string, string, IconComponent, string]> = [['Sassoon Hospital', 'Open · 2.4 km', Hospital, '#10b981'], ['Hadapsar Cooling Centers', '3 centers active', HeartPulse, '#10b981'], ['Ruby Hall', 'Open · 5.8 km', Hospital, '#f59e0b']]; return <div className="cc-content"><PageHeading eyebrow="SELECTED LOCATION" title="Hadapsar" subtitle="Ward P-01 · Last updated 14:32 IST" /><div className="cc-metrics"><Metric label="Temperature" value="43.8°C" detail="Feels 52.1°C" icon={Thermometer} tone="red" /><Metric label="Humidity" value="71%" detail="Above average" icon={Droplets} tone="blue" /><Metric label="WBGT" value="35.3°C" detail="Extreme stress" icon={Gauge} tone="orange" /><Metric label="Wind" value="6.1 km/h" detail="Light winds" icon={Wind} tone="cyan" /></div><div className="cc-two-grid"><Panel title="6-Day Risk Trend"><div className="cc-trend">{[63, 70, 76, 82, 91, 88].map((value, index) => <div key={index}><i style={{ height: `${value}%` }} /><span>{['Fri', 'Sat', 'Sun', 'Mon', 'Tue', 'Wed'][index]}</span></div>)}</div></Panel><Panel title="Vulnerability Profile"><div className="cc-vulnerability">{[['Total Pop', '10.08L'], ['Elderly', '1.82L'], ['Children', '94K'], ['Outdoor Workers', '2.41L'], ['Slum Households', '1.89L']].map(([label, value]) => <div key={label}><Users size={15} /><span>{label}</span><b>{value}</b></div>)}</div></Panel></div><Panel title="Nearest Facilities"><div className="cc-facilities">{facilities.map(([name, status, Icon, color]) => <div key={name}><Icon size={20} style={{ color }} /><span><b>{name}</b><small style={{ color }}>{status}</small></span><ChevronRight size={16} /></div>)}</div></Panel></div>; }
 function PageHeading({ eyebrow, title, subtitle }: { eyebrow: string; title: string; subtitle: string }) { return <div className="cc-page-heading"><div><p className="cc-eyebrow">{eyebrow}</p><h1>{title}</h1><p>{subtitle}</p></div></div>; }
 function ForecastView() { return <div className="cc-content"><PageHeading eyebrow="OUTLOOK" title="5-Day Forecast" subtitle="Risk trajectory based on IMD and local sensor data." /><div className="cc-forecast">{forecast.map(([day, score]) => <div key={day} className="cc-forecast-card"><span>{day}</span><div className="cc-small-gauge" style={{ borderColor: score > 85 ? '#ef4444' : score > 75 ? '#f97316' : '#f59e0b' }}>{score}</div><RiskBadge level={score > 85 ? 'Very High' : score > 75 ? 'High' : 'Moderate'} /></div>)}</div><Panel title="Detailed Forecast"><div className="cc-table"><div className="cc-table-head"><span>DAY</span><span>MAX TEMP</span><span>WBGT</span><span>RISK</span></div>{forecast.map(([day, score]) => <div className="cc-table-row" key={day}><strong>{day}</strong><span>{score === 84 ? '42.3°C' : `${38 + (score % 5)}.0°C`}</span><span>{score > 80 ? '34.6°C' : '31.8°C'}</span><RiskBadge level={score > 85 ? 'Very High' : score > 75 ? 'High' : 'Moderate'} /></div>)}</div></Panel></div>; }
-function Explanation() { return <div className="cc-content"><PageHeading eyebrow="MODEL TRANSPARENCY" title="Risk Explanation" subtitle="How the HeatWatch composite risk score is calculated." /><Panel title="Composite Formula"><div className="cc-formula">HRS = <b>0.34</b> × W<sub>norm</sub> + <b>0.28</b> × HI<sub>norm</sub> + <b>0.22</b> × V<sub>idx</sub> + <b>0.10</b> × UHI<sub>factor</sub> + <b>0.06</b> × Wind<sub>inv</sub></div></Panel><div className="cc-two-grid"><Panel title="Factor Definitions"><div className="cc-definition-list">{[['W_norm', 'Normalized wet-bulb globe temperature'], ['HI_norm', 'Normalized heat index'], ['V_idx', 'Vulnerability index for exposed population'], ['UHI_factor', 'Urban heat island intensity'], ['Wind_inv', 'Inverse wind cooling factor']].map(([key, value]) => <div key={key}><b>{key}</b><span>{value}</span></div>)}</div></Panel><Panel title="AI Model Specifications"><div className="cc-specs"><div><span>Training data</span><b>IMD 1990–2025</b></div><div><span>Model RMSE</span><b>2.3</b></div><div><span>Refresh rate</span><b>Every 15 minutes</b></div><div><span>Confidence</span><b>94.1%</b></div></div></Panel></div></div>; }
+function Explanation() {
+  return (
+    <div className="cc-content">
+      <PageHeading eyebrow="MODEL TRANSPARENCY & SCIENTIFIC FOUNDATION" title="Thermal Stress & Health Risk Engine" subtitle="How HeatWatch calculates human-centric thermal stress indices and composite risk." />
+      <div className="cc-two-grid">
+        <Panel title="Composite Heat Risk Formula">
+          <div className="cc-formula">
+            HRS = <b>0.30</b> × WBGT<sub>norm</sub> + <b>0.25</b> × UTCI<sub>norm</sub> + <b>0.20</b> × HI<sub>norm</sub> + <b>0.15</b> × V<sub>idx</sub> + <b>0.10</b> × Sol<sub>uv</sub>
+          </div>
+          <div className="cc-definition-list" style={{ marginTop: '1rem' }}>
+            {[
+              ['WBGT_norm', 'Wet Bulb Globe Temp (0.7 Tnwb + 0.2 Tg + 0.1 Ta)'],
+              ['UTCI_norm', 'Universal Thermal Climate Index (Ta, va, Tmrt, ea)'],
+              ['HI_norm', 'NOAA/NWS Rothfusz Heat Index with humidity adjustment'],
+              ['V_idx', 'Demographic vulnerability (Elderly, Outdoor labor, Children)'],
+              ['Sol_uv', 'Solar shortwave irradiance and UV radiant exposure factor'],
+            ].map(([key, value]) => (
+              <div key={key}>
+                <b>{key}</b>
+                <span>{value}</span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+        <Panel title="Health Impact Model Status">
+          <div className="cc-specs">
+            <div>
+              <span>Status</span>
+              <b style={{ color: '#f59e0b' }}>DATASET REQUIRED</b>
+            </div>
+            <div>
+              <span>Epidemiological Architecture</span>
+              <b>DLNM & GAM Framework</b>
+            </div>
+            <div>
+              <span>Target Metrics</span>
+              <b>Excess Mortality & Heat Morbidity</b>
+            </div>
+            <div>
+              <span>Data Integrity Safeguard</span>
+              <b>No unvalidated mortality predictions</b>
+            </div>
+          </div>
+          <div style={{ marginTop: '1rem', fontSize: '11px', color: '#64748b', lineHeight: 1.5 }}>
+            Calibrated epidemiological inferences require 3–5 years of verified ward-level health and emergency hospitalization records. Unvalidated clinical statistics are withheld.
+          </div>
+        </Panel>
+      </div>
+    </div>
+  );
+}
 function Actions() { const departments: Array<[string, string[]]> = [['Health Dept', ['Open cooling centers', 'Send heat-health advisory', 'Stage ambulances']], ['Municipal Admin', ['Deploy water tankers', 'Activate control room', 'Inspect public shelters']], ['Police', ['Manage crowd hotspots', 'Support vulnerable residents', 'Coordinate emergency response']], ['BEST / PMPML Transport', ['Monitor driver shifts', 'Provide onboard water', 'Adjust route alerts']], ['PMC Sensors', ['Validate ward sensors', 'Check Hadapsar station', 'Publish hourly readings']]]; return <div className="cc-content"><PageHeading eyebrow="COORDINATION" title="Recommended Actions" subtitle="Departmental response checklist for INC-2026-HW-084." /><div className="cc-action-grid">{departments.map(([department, tasks]) => <Panel key={department} title={department}><div className="cc-checklist">{tasks.map(task => <label key={task}><input type="checkbox" /><span><Check size={13} /></span>{task}<small>Assign</small></label>)}</div></Panel>)}</div></div>; }
 
 export function DesktopCommandCenter({ onSignOut }: DesktopCommandCenterProps) {
